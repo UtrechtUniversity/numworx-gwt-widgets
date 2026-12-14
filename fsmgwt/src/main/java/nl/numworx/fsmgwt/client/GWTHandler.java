@@ -3,6 +3,7 @@ package nl.numworx.fsmgwt.client;
 import java.util.Objects;
 import java.util.Vector;
 
+import com.google.gwt.canvas.client.Canvas;
 import com.google.gwt.user.client.Timer;
 import com.google.gwt.user.client.ui.RootPanel;
 import com.google.gwt.user.client.ui.HasText;
@@ -16,6 +17,8 @@ import nl.numworx.fsm.shared.UnifiedHandler;
 import nl.numworx.fsmgwt.client.text.TekstPopup;
 
 public class GWTHandler extends UnifiedHandler {
+	
+	private TekstPopup tf;
 
 	private final class PopupTimer extends Timer implements HasText {
 		final Destroyable item;
@@ -27,11 +30,12 @@ public class GWTHandler extends UnifiedHandler {
 		}
 
 		@Override
-		public void run() {	
+		public void run() {
+			tfDispose();
 			timerDone = true;
 			useTimer = null;
 			RootPanel root = RootPanel.get();
-			TekstPopup tf = new TekstPopup(this, true);
+			tf = new TekstPopup(this, true);
 			AbstractViewer viewer = getTracker().adapt(AbstractViewer.class);
 			final int offx=viewer.clipLeft().intValue();
 			final int offy=viewer.clipTop().intValue();
@@ -58,14 +62,24 @@ public class GWTHandler extends UnifiedHandler {
 		public void setText(String text) {
 			getTracker().getMapper().rename(item, text);
 			getTracker().paint();
+			canvas.setFocus(true); // keep focus after settext.
 		}
 	}
-
+	private Canvas canvas;
 
 	public GWTHandler() {
 		super("FSM");
 		
 	}
+
+	
+	public void setTracker(CanvasViewer tracker) {
+		this.canvas = tracker.getCanvas();
+		super.setTracker(tracker);
+	}
+
+
+
 
 	Timer useTimer;
 	boolean timerDone;
@@ -76,6 +90,7 @@ public class GWTHandler extends UnifiedHandler {
 		useTimer.schedule(1000);
 	}
 	public void cancelTimer() {
+		tfDispose();
 		if (useTimer != null) {
 			useTimer.cancel();
 			useTimer = null;
@@ -96,6 +111,14 @@ public class GWTHandler extends UnifiedHandler {
 	public void pointerPressed(Numbers x, Numbers y, TrackerContext context) {
 		cancelTimer();
 		super.pointerPressed(x, y, context);
+	}
+
+
+	private void tfDispose() {
+		if (tf != null) {
+			tf.dispose(); // destroy
+			tf = null;
+		}
 	}
 
 }

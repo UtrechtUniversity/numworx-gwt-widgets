@@ -10,7 +10,9 @@ import com.google.gwt.core.client.EntryPoint;
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.dom.client.Document;
 import com.google.gwt.dom.client.Element;
+import com.google.gwt.dom.client.Node;
 import com.google.gwt.dom.client.Style.Display;
+import com.google.gwt.dom.client.Text;
 import com.google.gwt.http.client.Request;
 import com.google.gwt.http.client.RequestBuilder;
 import com.google.gwt.http.client.RequestCallback;
@@ -72,6 +74,7 @@ public class ReplGWT extends SimplePanel implements EntryPoint, InteractionStub,
   int cnt;
 protected InputReader w;
 protected boolean consuming;
+private RootPanel output;
   protected void runit(String message) {
 	  GWT.log(message);
 	  reset();
@@ -87,8 +90,9 @@ protected boolean consuming;
 	  w.removeFromParent();
 	  recreateWorker();
 	  
-	  empty(RootPanel.get("output"));
-	  empty(RootPanel.get("north")); 
+	  empty(output);
+	  empty(RootPanel.get("north"));
+	  empty(RootPanel.get("south")); 
 	  
   }
 
@@ -113,7 +117,7 @@ protected boolean consuming;
 @Override
 public HashMap<String, Object> getState() {
 	HashMap<String,Object> state = new HashMap<>();
-	RootPanel content = RootPanel.get("output");
+	RootPanel content = this.output;
 	String inner = content.getElement().getInnerHTML();
 	state.put("content", inner);
 	if (turtleOutput != null) {
@@ -127,7 +131,7 @@ public HashMap<String, Object> getState() {
 @Override
 public void setState(HashMap<String, Object> h) {
 	String inner = h.getOrDefault("content", "").toString();
-	RootPanel content = RootPanel.get("output");
+	RootPanel content = this.output;
 	content.getElement().setInnerHTML(inner);
 	if (turtleOutput != null) {
 		inner = h.getOrDefault("turtle", "").toString();
@@ -215,15 +219,22 @@ public void init(int width, int height, Map<String, Object> launchData, Map<Stri
 		south.getElement().getStyle().setProperty("height", size); // as a string, 100%, 40px etc. 
 	}
 
-	if (side != null) {
+	this.output = RootPanel.get("output"); // THIS ORDER, before "content";
+	if (side != null) {		
 		RootPanel.get("content").setStylePrimaryName(side);
 	}
 
 	
 }
 
+
+public static native Worker create(String url) /*-{
+	return new Worker(url, { type: "module" });
+}-*/;
+
+
 private void createWorker() {
-	worker = Worker.create("/dwo/apps/webworker.js");
+	worker = create("/dwo/apps/webworker.js");
 	worker.setOnMessage(this);
 	worker.setOnError(this);
 }
@@ -288,7 +299,7 @@ public void onMessage(MessageEvent event) {
 	} else if (obj.containsKey("display_type") && turtleOutput != null) {
 		// assume turtle
 		obj = obj.get("content").isObject();
-		Element element = makeElement(obj);
+		Element element = (Element) makeElement(obj);
 // north of south
 		String string = element.getString();
 		LOG.info("SVG " + string);		
@@ -297,12 +308,25 @@ public void onMessage(MessageEvent event) {
 			
 }
 
-private Element makeElement(JSONObject obj) {
-	String tag = obj.get("tag").isString().stringValue();
+private Node makeElement(JSONObject obj) {
+	JSONValue jsonValue = obj.get("tag");
+	if (jsonValue == null) {
+		// if not a tag, a text element?
+		jsonValue = obj.get("text");
+		String text = "";
+		if (jsonValue != null) {
+		 text = jsonValue.isString().stringValue();
+		}
+		Text elem = Document.get().createTextNode(text);
+		return elem;
+	}
+	String tag = jsonValue.isString().stringValue();
 	Element elem = Document.get().createElement(tag);
 	JSONObject props = obj.get("props").isObject();
 	Set<String> keys = props.keySet();
 	for (String prop: keys) {
+		if (prop.startsWith("on"))
+			continue; // no onXXXX eventhandlers.
 		JSONValue value = props.get(prop);
 		if (value.isString() != null)
 			elem.setAttribute(prop, value.isString().stringValue());
@@ -319,7 +343,6 @@ private Element makeElement(JSONObject obj) {
 }
 
 private void scrollToBottom() {
-	RootPanel output = RootPanel.get("output");
 	int h = output.getElement().getScrollHeight();
 	Element div = output.getElement().getParentElement();
 	int s = div.getClientHeight();
@@ -335,7 +358,6 @@ protected void requestInput() {
 }
 
 private void print(String string) {
-	RootPanel output = RootPanel.get("output");
 	String inner = output.getElement().getInnerHTML();
 	output.getElement().setInnerHTML(inner + (inner.isEmpty()?"":"\n") + string);
 }
@@ -343,7 +365,6 @@ protected void printx(String string) {
 	string = string.replace("&", "&amp;");
 	string = string.replace("<", "&lt;");
 	string = string.replace(">", "&gt;");
-	RootPanel output = RootPanel.get("output");
 	String inner = output.getElement().getInnerHTML();
 	output.getElement().setInnerHTML(inner + string);
 }
@@ -361,7 +382,7 @@ public void onError(ErrorEvent event) {
 
 
 protected void startInput() {
-	RootPanel.get("output").add(w);
+	output.add(w);
 	w.start();
 	consuming = true;
 }

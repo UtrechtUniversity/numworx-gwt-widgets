@@ -6,7 +6,7 @@
 	<parent>
 		<groupId>fi.parentgwt</groupId>
 		<artifactId>parentgwt</artifactId>
-		<version>3.0.0</version>
+		<version>3.0.3</version>
 		<relativePath>../ParentGWT</relativePath>
 	</parent>
   <groupId>nl.numworx.fsm</groupId>
@@ -109,6 +109,12 @@
 		<dependency>
 			<groupId>nl.uu.fi.dwo.mobile</groupId>
 			<artifactId>formule</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>nl.numworx.geodefiner</groupId>
+			<artifactId>geodefiner-common</artifactId>
+			<version>${authorVersion}</version>
+			<classifier>sources</classifier>
 		</dependency>
   </dependencies>
 
